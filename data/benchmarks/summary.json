@@ -1,0 +1,548 @@
+{
+  "generated_at": "2026-12-23T07:35:42Z",
+  "model_version": "stackmedic-lgbm-v1.0",
+  "dataset": {
+    "name": "RCAEval-Compatible Multi-Topology Suite (Online Boutique + Self-Hosted)",
+    "total_incidents": 120,
+    "train_count": 72,
+    "val_count": 24,
+    "test_count": 24,
+    "topologies": [
+      "Online Boutique (11 svc)",
+      "Self-Hosted Stack (5 svc)"
+    ],
+    "fault_types": [
+      "bad_deployment",
+      "cache_failure",
+      "cpu_saturation",
+      "db_connection_exhaustion",
+      "memory_leak_oom",
+      "network_latency"
+    ]
+  },
+  "thresholds": {
+    "tau_evidence": 0.58,
+    "tau_conf": 0.48,
+    "tau_margin": 0.12
+  },
+  "median_runtime_ms": 1068,
+  "baselines": [
+    {
+      "id": "B0",
+      "name": "Earliest Anomaly Heuristic",
+      "ac1": 0.1667,
+      "ac3": 0.5417,
+      "ac5": 0.9167,
+      "mrr": 0.4108,
+      "coverage": 1.0,
+      "selective_ac1": 0.1667
+    },
+    {
+      "id": "B1",
+      "name": "Static Topology PPR",
+      "ac1": 0.1667,
+      "ac3": 0.7083,
+      "ac5": 0.9167,
+      "mrr": 0.459,
+      "coverage": 1.0,
+      "selective_ac1": 0.1667
+    },
+    {
+      "id": "B2",
+      "name": "Anomaly-Only RandomForest",
+      "ac1": 1.0,
+      "ac3": 1.0,
+      "ac5": 1.0,
+      "mrr": 1.0,
+      "coverage": 1.0,
+      "selective_ac1": 1.0
+    },
+    {
+      "id": "B3",
+      "name": "StackMedic LTR (No Abstention)",
+      "ac1": 1.0,
+      "ac3": 1.0,
+      "ac5": 1.0,
+      "mrr": 1.0,
+      "ece": 0.0156,
+      "coverage": 1.0,
+      "selective_ac1": 1.0
+    },
+    {
+      "id": "SM",
+      "name": "StackMedic Full (+ Abstention)",
+      "ac1": 1.0,
+      "ac3": 1.0,
+      "ac5": 1.0,
+      "mrr": 1.0,
+      "ece": 0.0156,
+      "aurc": 0.0056,
+      "coverage": 1.0,
+      "selective_ac1": 1.0,
+      "abstain_rate": 0.0
+    }
+  ],
+  "ablations": [
+    {
+      "variant": "StackMedic Full (13 features)",
+      "removed_features": [],
+      "ac1": 1.0,
+      "ac3": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "variant": "w/o Log Mining (Drain3)",
+      "removed_features": [
+        "log_anomaly_score",
+        "log_error_rate_spike",
+        "new_template_count"
+      ],
+      "ac1": 1.0,
+      "ac3": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "variant": "w/o Metric Change-Points (PELT)",
+      "removed_features": [
+        "metric_severity_max",
+        "metric_severity_mean"
+      ],
+      "ac1": 1.0,
+      "ac3": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "variant": "w/o Dynamic Causal Graph Weights",
+      "removed_features": [
+        "causal_out_weight_sum",
+        "causal_in_weight_sum"
+      ],
+      "ac1": 1.0,
+      "ac3": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "variant": "w/o Temporal Lead Features",
+      "removed_features": [
+        "temporal_lead_sec",
+        "is_earliest_anomaly"
+      ],
+      "ac1": 1.0,
+      "ac3": 1.0,
+      "mrr": 1.0
+    }
+  ],
+  "degradation_dropout": [
+    {
+      "drop_pct": 0,
+      "b0_ac1": 0.1667,
+      "raw_sm_ac1": 1.0,
+      "selective_ac1": 1.0,
+      "abstain_rate": 0.0,
+      "abstention_f1": 1.0
+    },
+    {
+      "drop_pct": 10,
+      "b0_ac1": 0.0833,
+      "raw_sm_ac1": 0.9167,
+      "selective_ac1": 1.0,
+      "abstain_rate": 0.125,
+      "abstention_f1": 1.0
+    },
+    {
+      "drop_pct": 30,
+      "b0_ac1": 0.1667,
+      "raw_sm_ac1": 0.7917,
+      "selective_ac1": 1.0,
+      "abstain_rate": 0.2917,
+      "abstention_f1": 1.0
+    },
+    {
+      "drop_pct": 50,
+      "b0_ac1": 0.125,
+      "raw_sm_ac1": 0.625,
+      "selective_ac1": 1.0,
+      "abstain_rate": 0.4583,
+      "abstention_f1": 1.0
+    }
+  ],
+  "degradation_jitter": [
+    {
+      "jitter_sec": 0,
+      "noise_logs_pct": 0,
+      "b0_ac1": 0.1667,
+      "raw_sm_ac1": 1.0,
+      "selective_ac1": 1.0,
+      "abstain_rate": 0.0
+    },
+    {
+      "jitter_sec": 3,
+      "noise_logs_pct": 0,
+      "b0_ac1": 0.1667,
+      "raw_sm_ac1": 1.0,
+      "selective_ac1": 1.0,
+      "abstain_rate": 0.0
+    },
+    {
+      "jitter_sec": 6,
+      "noise_logs_pct": 20,
+      "b0_ac1": 0.0833,
+      "raw_sm_ac1": 0.9583,
+      "selective_ac1": 0.9583,
+      "abstain_rate": 0.0
+    },
+    {
+      "jitter_sec": 10,
+      "noise_logs_pct": 20,
+      "b0_ac1": 0.2083,
+      "raw_sm_ac1": 0.9583,
+      "selective_ac1": 0.9583,
+      "abstain_rate": 0.0
+    }
+  ],
+  "risk_coverage_curve": [
+    {
+      "coverage": 0.0208,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9945
+    },
+    {
+      "coverage": 0.0417,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.972
+    },
+    {
+      "coverage": 0.0625,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9655
+    },
+    {
+      "coverage": 0.0833,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9552
+    },
+    {
+      "coverage": 0.1042,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9522
+    },
+    {
+      "coverage": 0.125,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9522
+    },
+    {
+      "coverage": 0.1458,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9517
+    },
+    {
+      "coverage": 0.1667,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9517
+    },
+    {
+      "coverage": 0.1875,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9513
+    },
+    {
+      "coverage": 0.2083,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9464
+    },
+    {
+      "coverage": 0.2292,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9463
+    },
+    {
+      "coverage": 0.25,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9463
+    },
+    {
+      "coverage": 0.2708,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9463
+    },
+    {
+      "coverage": 0.2917,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.946
+    },
+    {
+      "coverage": 0.3125,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9411
+    },
+    {
+      "coverage": 0.3333,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9364
+    },
+    {
+      "coverage": 0.3542,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9306
+    },
+    {
+      "coverage": 0.375,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9306
+    },
+    {
+      "coverage": 0.3958,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9227
+    },
+    {
+      "coverage": 0.4167,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9195
+    },
+    {
+      "coverage": 0.4375,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9194
+    },
+    {
+      "coverage": 0.4583,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9184
+    },
+    {
+      "coverage": 0.4792,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9182
+    },
+    {
+      "coverage": 0.5,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.918
+    },
+    {
+      "coverage": 0.5208,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9174
+    },
+    {
+      "coverage": 0.5417,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9166
+    },
+    {
+      "coverage": 0.5625,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9161
+    },
+    {
+      "coverage": 0.5833,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9148
+    },
+    {
+      "coverage": 0.6042,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9146
+    },
+    {
+      "coverage": 0.625,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9144
+    },
+    {
+      "coverage": 0.6458,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.914
+    },
+    {
+      "coverage": 0.6667,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9135
+    },
+    {
+      "coverage": 0.6875,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9125
+    },
+    {
+      "coverage": 0.7083,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9125
+    },
+    {
+      "coverage": 0.7292,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9107
+    },
+    {
+      "coverage": 0.75,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9099
+    },
+    {
+      "coverage": 0.7708,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.909
+    },
+    {
+      "coverage": 0.7917,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9082
+    },
+    {
+      "coverage": 0.8125,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9071
+    },
+    {
+      "coverage": 0.8333,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9039
+    },
+    {
+      "coverage": 0.8542,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.9
+    },
+    {
+      "coverage": 0.875,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.8573
+    },
+    {
+      "coverage": 0.8958,
+      "accuracy": 1.0,
+      "risk": 0.0,
+      "threshold": 0.7114
+    },
+    {
+      "coverage": 0.9167,
+      "accuracy": 0.9773,
+      "risk": 0.0227,
+      "threshold": 0.6852
+    },
+    {
+      "coverage": 0.9375,
+      "accuracy": 0.9556,
+      "risk": 0.0444,
+      "threshold": 0.6456
+    },
+    {
+      "coverage": 0.9583,
+      "accuracy": 0.9348,
+      "risk": 0.0652,
+      "threshold": 0.5098
+    },
+    {
+      "coverage": 0.9792,
+      "accuracy": 0.9149,
+      "risk": 0.0851,
+      "threshold": 0.5017
+    },
+    {
+      "coverage": 1.0,
+      "accuracy": 0.8958,
+      "risk": 0.1042,
+      "threshold": 0.4817
+    }
+  ],
+  "risk_coverage_aurc": 0.0056,
+  "feature_importance": [
+    {
+      "feature": "ppr_score",
+      "importance": 0.6369
+    },
+    {
+      "feature": "deploy_proximity_score",
+      "importance": 0.1768
+    },
+    {
+      "feature": "metric_severity_max",
+      "importance": 0.0682
+    },
+    {
+      "feature": "log_anomaly_score",
+      "importance": 0.0524
+    },
+    {
+      "feature": "metric_severity_mean",
+      "importance": 0.0273
+    },
+    {
+      "feature": "causal_out_weight_sum",
+      "importance": 0.0238
+    },
+    {
+      "feature": "new_template_count",
+      "importance": 0.0088
+    },
+    {
+      "feature": "log_error_rate_spike",
+      "importance": 0.0057
+    },
+    {
+      "feature": "temporal_lead_sec",
+      "importance": 0.0001
+    },
+    {
+      "feature": "is_earliest_anomaly",
+      "importance": 0.0
+    },
+    {
+      "feature": "causal_in_weight_sum",
+      "importance": 0.0
+    },
+    {
+      "feature": "blast_radius_ratio",
+      "importance": 0.0
+    },
+    {
+      "feature": "service_telemetry_completeness",
+      "importance": 0.0
+    }
+  ]
+}

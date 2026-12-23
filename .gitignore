@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+.mypy_cache/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+npm-debug.log*
+
+# Runtime / Ephemeral data
+data/stackmedic.db*
+data/uploads/*
+!data/uploads/.gitkeep
+data/rcaeval_generated/
+data/rcaeval_raw/
+
+# Env / IDE
+.env
+.env.local
+.DS_Store
+.vscode/
+.idea/

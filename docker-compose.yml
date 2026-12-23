@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: stackmedic-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-stackmedic}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stackmedic}
+      POSTGRES_DB: ${POSTGRES_DB:-stackmedic}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stackmedic -d stackmedic"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: stackmedic-backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-stackmedic}:${POSTGRES_PASSWORD:-stackmedic}@postgres:5432/${POSTGRES_DB:-stackmedic}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: stackmedic-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

@@ -1,0 +1,9 @@
+[project]
+name = "stackmedic"
+version = "1.0.0"
+description = "Explainable AI and Uncertainty-Aware Root Cause Analysis for Small Self-Hosted Applications"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["backend/tests"]
