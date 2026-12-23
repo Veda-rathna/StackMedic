@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,7 +14,10 @@ from backend.app.config import BENCHMARK_SUMMARY_PATH, DATABASE_URL
 from backend.app.db.models import CandidateScoreORM, DiagnosisRunORM, IncidentORM
 from backend.app.db.session import get_db
 from backend.app.service import (
+    build_postmortem_markdown,
+    delete_incident_by_id,
     get_engine,
+    get_incident_telemetry,
     run_and_persist_diagnosis,
     save_incident_bundle,
     serialize_diagnosis_run,
@@ -150,6 +154,47 @@ def get_latest_diagnosis(incident_id: str, db: Session = Depends(get_db)) -> dic
     if latest_run is None:
         raise HTTPException(status_code=404, detail="No diagnosis run exists yet for this incident.")
     return serialize_diagnosis_run(inc, latest_run, db)
+
+
+@router.get("/incidents/{incident_id}/telemetry")
+def get_telemetry(incident_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+    inc = db.get(IncidentORM, incident_id)
+    if inc is None:
+        raise HTTPException(status_code=404, detail=f"Incident '{incident_id}' not found.")
+    try:
+        return get_incident_telemetry(inc)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/incidents/{incident_id}/export.md")
+def export_postmortem_md(incident_id: str, db: Session = Depends(get_db)) -> PlainTextResponse:
+    inc = db.get(IncidentORM, incident_id)
+    if inc is None:
+        raise HTTPException(status_code=404, detail=f"Incident '{incident_id}' not found.")
+    latest_run = db.scalars(
+        select(DiagnosisRunORM)
+        .where(DiagnosisRunORM.incident_id == inc.id)
+        .order_by(DiagnosisRunORM.created_at.desc())
+        .limit(1)
+    ).first()
+    if latest_run is None:
+        raise HTTPException(status_code=404, detail="No diagnosis run exists yet for this incident.")
+    diag = serialize_diagnosis_run(inc, latest_run, db)
+    md = build_postmortem_markdown(diag)
+    return PlainTextResponse(
+        content=md,
+        media_type="text/markdown",
+        headers={"Content-Disposition": f'attachment; filename="{incident_id}-postmortem.md"'},
+    )
+
+
+@router.delete("/incidents/{incident_id}")
+def delete_incident(incident_id: str, db: Session = Depends(get_db)) -> dict[str, str]:
+    deleted = delete_incident_by_id(db, incident_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"Incident '{incident_id}' not found.")
+    return {"deleted": incident_id}
 
 
 @router.get("/demo/scenarios")

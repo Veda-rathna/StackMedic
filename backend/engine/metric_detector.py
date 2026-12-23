@@ -33,18 +33,18 @@ class MetricServiceSummary:
     evidence_items: list[EvidenceItem] = field(default_factory=list)
 
 
-def _robust_z_score(values: np.ndarray, baseline_end_idx: int, upward_only: bool) -> tuple[np.ndarray, float]:
+def _robust_z_score(values: np.ndarray, baseline_end_idx: int, upward_only: bool) -> tuple[np.ndarray, np.ndarray, float]:
     base = values[:baseline_end_idx]
     med = float(np.median(base))
     mad = float(np.median(np.abs(base - med)))
     std = float(np.std(base))
     scale = max(1.4826 * mad, std, 0.02 * abs(med) + 0.05)
     if upward_only:
-        z = np.maximum(0.0, values - med) / scale
+        raw_z = np.maximum(0.0, values - med) / scale
     else:
-        z = np.abs(values - med) / scale
+        raw_z = np.abs(values - med) / scale
     # Cap extreme z-scores so a flat zero baseline doesn't explode scale across features
-    return np.clip(z, 0.0, 25.0), med
+    return np.clip(raw_z, 0.0, 25.0), raw_z, med
 
 
 def _detect_onset_pelt(z: np.ndarray, time_grid: np.ndarray, baseline_end_idx: int) -> tuple[float | None, float]:
@@ -109,14 +109,14 @@ def detect_metric_anomalies(prepared: PreparedIncident) -> dict[str, MetricServi
 
         for m_name, values in sorted(metric_map.items()):
             upward = m_name.lower() in _UPWARD_METRICS
-            z, base_med = _robust_z_score(values, prepared.baseline_end_idx, upward_only=upward)
+            z, raw_z, base_med = _robust_z_score(values, prepared.baseline_end_idx, upward_only=upward)
             z_matrix.append(z)
 
             onset_sec, peak_z = _detect_onset_pelt(z, prepared.time_grid, prepared.baseline_end_idx)
             if onset_sec is not None and peak_z >= 3.2:
                 anom_peaks.append(peak_z)
                 onsets.append(onset_sec)
-                peak_idx = int(np.argmax(z[prepared.baseline_end_idx :])) + prepared.baseline_end_idx
+                peak_idx = int(np.argmax(raw_z[prepared.baseline_end_idx :])) + prepared.baseline_end_idx
                 peak_val = float(values[peak_idx])
                 evidence.append(
                     EvidenceItem(

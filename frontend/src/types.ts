@@ -205,3 +205,28 @@ export interface BenchmarkSummary {
     importance: number;
   }>;
 }
+
+export interface ServiceMetricSeries {
+  values: number[];
+  baseline: number;
+  peak: number;
+  peak_z: number;
+  onset_sec: number | null;
+}
+
+export interface ServiceTelemetryPayload {
+  log_count: number;
+  error_log_count: number;
+  has_logs: boolean;
+  has_metrics: boolean;
+  metric_coverage: number;
+  metrics: Record<string, ServiceMetricSeries>;
+}
+
+export interface IncidentTelemetryResponse {
+  incident_id: string;
+  duration_sec: number;
+  baseline_end_sec: number;
+  time_grid: number[];
+  services: Record<string, ServiceTelemetryPayload>;
+}

@@ -30,6 +30,10 @@ def test_engine_diagnoses_db_cascade_with_shap_and_path() -> None:
     assert out.ranked_candidates[0].service == "db"
     assert len(out.ranked_candidates[0].shap_values) == len(engine.ranker.feature_columns)
     assert out.causal_path and out.causal_path[0].service == "db"
+    if len(out.causal_path) >= 2:
+        onsets = [h.onset_sec for h in out.causal_path if h.onset_sec is not None]
+        assert len(onsets) >= 2
+        assert all(onsets[i] <= onsets[i + 1] + 2.0 for i in range(len(onsets) - 1)), f"Non-monotonic onsets: {onsets}"
     assert out.evidence_completeness >= 0.58
     assert out.runtime_ms < 5000
 
@@ -87,6 +91,17 @@ def test_fastapi_endpoints_end_to_end() -> None:
         assert "ranked_candidates" in d_json
         assert "causal_edges" in d_json
 
+        telem = client.get(f"/api/incidents/{first_id}/telemetry")
+        assert telem.status_code == 200
+        t_json = telem.json()
+        assert len(t_json["time_grid"]) >= 10
+        assert "services" in t_json and len(t_json["services"]) >= 1
+
+        export_md = client.get(f"/api/incidents/{first_id}/export.md")
+        assert export_md.status_code == 200
+        assert "# Incident Postmortem:" in export_md.text
+        assert "Calibrated Confidence" in export_md.text
+
         rerun = client.post(f"/api/incidents/{first_id}/diagnose")
         assert rerun.status_code == 200
 
@@ -94,6 +109,13 @@ def test_fastapi_endpoints_end_to_end() -> None:
         assert sim.status_code == 200
         s_json = sim.json()
         assert s_json["diagnosis"]["status"] == "INSUFFICIENT_EVIDENCE"
+
+        sim_id = s_json["incident_id"]
+        deleted = client.delete(f"/api/incidents/{sim_id}")
+        assert deleted.status_code == 200
+        assert deleted.json()["deleted"] == sim_id
+        missing = client.get(f"/api/incidents/{sim_id}")
+        assert missing.status_code == 404
 
         bench = client.get("/api/benchmarks/summary")
         assert bench.status_code == 200

@@ -11,7 +11,6 @@ interface PositionedNode {
   service: string;
   x: number;
   y: number;
-  layer: number;
 }
 
 function layoutPropagationGraph(nodes: string[], causalEdges: { source: string; target: string }[]): {
@@ -19,17 +18,13 @@ function layoutPropagationGraph(nodes: string[], causalEdges: { source: string; 
   width: number;
   height: number;
 } {
-  // Compute longest-path depth from pure dependencies (in-degree 0 in propagation graph)
   const preds: Record<string, string[]> = {};
-  const succs: Record<string, string[]> = {};
   nodes.forEach((n) => {
     preds[n] = [];
-    succs[n] = [];
   });
   causalEdges.forEach((e) => {
-    if (preds[e.target] && succs[e.source]) {
+    if (preds[e.target] && preds[e.source]) {
       preds[e.target].push(e.source);
-      succs[e.source].push(e.target);
     }
   });
 
@@ -55,12 +50,12 @@ function layoutPropagationGraph(nodes: string[], causalEdges: { source: string; 
   });
 
   const maxRows = Math.max(1, ...Object.values(layers).map((arr) => arr.length));
-  const colStep = maxLayer >= 3 ? 210 : 250;
-  const rowStep = maxRows >= 6 ? 68 : 88;
-  const padX = 105;
-  const padY = 58;
-  const width = Math.max(660, padX * 2 + maxLayer * colStep);
-  const height = Math.max(270, padY * 2 + (maxRows - 1) * rowStep);
+  const colStep = maxLayer >= 3 ? 215 : 245;
+  const rowStep = maxRows >= 6 ? 60 : 78;
+  const padX = 96;
+  const padY = 44;
+  const width = Math.max(620, padX * 2 + maxLayer * colStep);
+  const height = Math.max(190, padY * 2 + (maxRows - 1) * rowStep);
 
   const positions: Record<string, PositionedNode> = {};
   for (let l = 0; l <= maxLayer; l += 1) {
@@ -73,12 +68,45 @@ function layoutPropagationGraph(nodes: string[], causalEdges: { source: string; 
         service: svc,
         x,
         y: startY + idx * rowStep,
-        layer: l,
       };
     });
   }
 
   return { positions, width, height };
+}
+
+function ServiceGlyph({ name, color }: { name: string; color: string }) {
+  const lower = name.toLowerCase();
+  if (lower.includes('db') || lower.includes('postgres') || lower.includes('sql')) {
+    return (
+      <g transform="translate(-58, -7)" stroke={color} fill="none" strokeWidth="1.4">
+        <ellipse cx="6" cy="2.5" rx="5.2" ry="2.2" />
+        <path d="M0.8 2.5v8.5c0 1.2 2.3 2.2 5.2 2.2s5.2-1 5.2-2.2V2.5" />
+        <path d="M0.8 6.8c0 1.2 2.3 2.2 5.2 2.2s5.2-1 5.2-2.2" />
+      </g>
+    );
+  }
+  if (lower.includes('redis') || lower.includes('cache')) {
+    return (
+      <g transform="translate(-58, -7)" stroke={color} fill="none" strokeWidth="1.5" strokeLinejoin="round">
+        <polygon points="7,0.5 1.5,8 5.8,8 4.8,13.5 10.5,6 6.2,6" />
+      </g>
+    );
+  }
+  if (lower.includes('web') || lower.includes('frontend')) {
+    return (
+      <g transform="translate(-58, -7)" stroke={color} fill="none" strokeWidth="1.4">
+        <circle cx="6" cy="7" r="5.5" />
+        <path d="M0.8 7h10.4M6 1.5c1.8 1.6 1.8 9.4 0 11M6 1.5c-1.8 1.6-1.8 9.4 0 11" />
+      </g>
+    );
+  }
+  return (
+    <g transform="translate(-58, -7)" stroke={color} fill="none" strokeWidth="1.4">
+      <rect x="1" y="2" width="10" height="4.2" rx="1" />
+      <rect x="1" y="8" width="10" height="4.2" rx="1" />
+    </g>
+  );
 }
 
 export function CausalGraphView({ diagnosis, selectedService, onSelectService }: CausalGraphViewProps) {
@@ -98,16 +126,17 @@ export function CausalGraphView({ diagnosis, selectedService, onSelectService }:
   const topService = diagnosis.ranked_candidates[0]?.service ?? null;
   const isAbstained = diagnosis.status === 'INSUFFICIENT_EVIDENCE';
   const pathSet = new Set(diagnosis.causal_path.map((p) => p.service));
+  const rootOnset = diagnosis.causal_path[0]?.onset_sec ?? null;
 
-  const truncate = (name: string) => (name.length > 16 ? `${name.slice(0, 15)}…` : name);
+  const truncate = (name: string) => (name.length > 14 ? `${name.slice(0, 13)}…` : name);
 
   return (
     <section className="panel" aria-label="Dynamic causal propagation graph">
-      <div className="panel-header">
-        <div>
+      <div className="panel-header" style={{ flexWrap: 'nowrap' }}>
+        <div style={{ minWidth: 0 }}>
           <h3 className="panel-title">Dynamic Causal Propagation Graph</h3>
           <p className="panel-caption">
-            Arrows flow from dependency → caller using TLCC + Granger causality weights (click a service to inspect)
+            Dependency → caller (TLCC + Granger weights) · click a node to inspect
           </p>
         </div>
         <span className="meta-chip">{diagnosis.causal_edges.length} edges</span>
@@ -115,7 +144,7 @@ export function CausalGraphView({ diagnosis, selectedService, onSelectService }:
 
       <div className="panel-body">
         <div className="graph-canvas">
-          <svg viewBox={`0 0 ${width} ${height}`} width="100%" style={{ display: 'block', minHeight: 250 }}>
+          <svg viewBox={`0 0 ${width} ${height}`} width="100%" style={{ display: 'block', maxHeight: 360 }}>
             <defs>
               <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8" />
@@ -125,25 +154,25 @@ export function CausalGraphView({ diagnosis, selectedService, onSelectService }:
               </marker>
             </defs>
 
-            {/* Causal Propagation Edges */}
             {diagnosis.causal_edges.map((edge) => {
               const p1 = positions[edge.source];
               const p2 = positions[edge.target];
               if (!p1 || !p2) return null;
-              const nodeW = 70;
-              const sx = p1.x + nodeW;
+              const nodeHalf = 74;
+              const sx = p1.x + nodeHalf;
               const sy = p1.y;
-              const tx = p2.x - nodeW;
+              const tx = p2.x - nodeHalf;
               const ty = p2.y;
               const midX = (sx + tx) / 2;
               const dPath =
                 tx >= sx
                   ? `M ${sx} ${sy} C ${midX} ${sy}, ${midX} ${ty}, ${tx} ${ty}`
-                  : `M ${p1.x} ${p1.y - 22} Q ${(p1.x + p2.x) / 2} ${Math.min(p1.y, p2.y) - 48} ${p2.x} ${p2.y - 22}`;
-              const labelX = sx + (tx - sx) * 0.32;
-              const labelY = sy + (ty - sy) * 0.32 - 8;
+                  : `M ${p1.x} ${p1.y - 22} Q ${(p1.x + p2.x) / 2} ${Math.min(p1.y, p2.y) - 44} ${p2.x} ${p2.y - 22}`;
+              const labelX = sx + (tx - sx) * 0.28;
+              const labelY = sy + (ty - sy) * 0.28 - 9;
               const isCrit = edge.on_critical_path && !isAbstained;
-              const strokeW = isCrit ? 3.2 : 1.0 + edge.weight * 2.2;
+              const strokeW = isCrit ? 3.0 : 1.0 + edge.weight * 2.0;
+
               return (
                 <g key={`${edge.source}->${edge.target}`}>
                   <path
@@ -151,20 +180,20 @@ export function CausalGraphView({ diagnosis, selectedService, onSelectService }:
                     fill="none"
                     stroke={isCrit ? '#be123c' : '#94a3b8'}
                     strokeWidth={strokeW}
-                    strokeOpacity={isCrit ? 0.95 : 0.45 + edge.weight * 0.4}
+                    strokeOpacity={isCrit ? 0.94 : 0.4 + edge.weight * 0.45}
                     strokeDasharray={isCrit ? undefined : edge.weight < 0.2 ? '4 4' : undefined}
                     markerEnd={isCrit ? 'url(#arrow-critical)' : 'url(#arrow-muted)'}
                   />
                   {edge.weight >= 0.35 && (
                     <g transform={`translate(${labelX}, ${labelY})`}>
-                      <rect x="-18" y="-9" width="36" height="16" rx="4" fill="#ffffff" fillOpacity="0.9" stroke={isCrit ? '#f4a4b4' : '#e2e8f0'} />
+                      <rect x="-17" y="-8" width="34" height="15" rx="4" fill="#ffffff" stroke={isCrit ? '#f4a4b4' : '#dbe3ec'} />
                       <text
                         x="0"
                         y="3"
                         textAnchor="middle"
-                        fontSize="9.5"
+                        fontSize="9"
                         fontFamily="IBM Plex Mono, monospace"
-                        fontWeight="600"
+                        fontWeight="700"
                         fill={isCrit ? '#be123c' : '#475569'}
                       >
                         {edge.weight.toFixed(2)}
@@ -175,7 +204,6 @@ export function CausalGraphView({ diagnosis, selectedService, onSelectService }:
               );
             })}
 
-            {/* Service Nodes */}
             {diagnosis.topology.nodes.map((svc) => {
               const pos = positions[svc];
               const info = nodeMap[svc];
@@ -188,23 +216,23 @@ export function CausalGraphView({ diagnosis, selectedService, onSelectService }:
 
               let fill = '#ffffff';
               let stroke = '#94a3b8';
-              let badgeColor = '#64748b';
+              let subColor = '#64748b';
               if (isBlind) {
                 fill = '#fef3c7';
                 stroke = '#d97706';
-                badgeColor = '#b45309';
+                subColor = '#b45309';
               } else if (isRoot && !isAbstained) {
                 fill = '#ffe4e6';
                 stroke = '#be123c';
-                badgeColor = '#be123c';
+                subColor = '#be123c';
               } else if (onPath && isAnom) {
                 fill = '#ffedd5';
                 stroke = '#c2410c';
-                badgeColor = '#c2410c';
+                subColor = '#c2410c';
               } else if (isAnom) {
                 fill = '#eff6ff';
                 stroke = '#2563eb';
-                badgeColor = '#1d4ed8';
+                subColor = '#1d4ed8';
               }
 
               return (
@@ -214,22 +242,36 @@ export function CausalGraphView({ diagnosis, selectedService, onSelectService }:
                   style={{ cursor: 'pointer' }}
                   onClick={() => onSelectService(svc)}
                 >
+                  {isSelected && (
+                    <rect
+                      x="-78"
+                      y="-26"
+                      width="156"
+                      height="52"
+                      rx="11"
+                      fill="none"
+                      stroke="#0f172a"
+                      strokeWidth="1.8"
+                      strokeDasharray="3 2"
+                    />
+                  )}
                   <rect
-                    x="-70"
+                    x="-74"
                     y="-22"
-                    width="140"
+                    width="148"
                     height="44"
                     rx="8"
                     fill={fill}
                     stroke={isSelected ? '#0f172a' : stroke}
-                    strokeWidth={isSelected ? 2.5 : isRoot ? 2.2 : 1.4}
+                    strokeWidth={isSelected ? 2.2 : isRoot ? 2.0 : 1.3}
                     strokeDasharray={isBlind ? '4 3' : undefined}
                   />
+                  <ServiceGlyph name={svc} color={subColor} />
                   <text
-                    x="0"
+                    x="8"
                     y="-3"
                     textAnchor="middle"
-                    fontSize="11.5"
+                    fontSize="11"
                     fontWeight="700"
                     fontFamily="IBM Plex Mono, monospace"
                     fill="#0f172a"
@@ -237,17 +279,17 @@ export function CausalGraphView({ diagnosis, selectedService, onSelectService }:
                     {truncate(svc)}
                   </text>
                   <text
-                    x="0"
+                    x="8"
                     y="12"
                     textAnchor="middle"
-                    fontSize="9.5"
+                    fontSize="9"
                     fontFamily="IBM Plex Mono, monospace"
-                    fill={badgeColor}
+                    fill={subColor}
                   >
                     {isBlind
                       ? 'NO TELEMETRY'
                       : info.earliest_onset_sec != null
-                        ? `onset +${Math.round(info.earliest_onset_sec)}s · ppr ${info.ppr_score.toFixed(2)}`
+                        ? `+${Math.round(info.earliest_onset_sec)}s · ppr ${info.ppr_score.toFixed(2)}`
                         : `healthy · ppr ${info.ppr_score.toFixed(2)}`}
                   </text>
                 </g>
@@ -259,7 +301,7 @@ export function CausalGraphView({ diagnosis, selectedService, onSelectService }:
         <div className="graph-legend">
           <span className="legend-item">
             <span className="legend-swatch" style={{ background: '#ffe4e6', border: '1px solid #be123c' }} />
-            Root cause candidate
+            Root cause suspect
           </span>
           <span className="legend-item">
             <span className="legend-swatch" style={{ background: '#ffedd5', border: '1px solid #c2410c' }} />
@@ -271,31 +313,41 @@ export function CausalGraphView({ diagnosis, selectedService, onSelectService }:
           </span>
           <span className="legend-item">
             <span className="legend-swatch" style={{ background: '#ffffff', border: '1px solid #94a3b8' }} />
-            Healthy / baseline
+            Healthy bystander
           </span>
         </div>
 
         {diagnosis.causal_path.length > 0 && (
-          <div className="path-chips" aria-label="Highlighted causal propagation chain">
-            <span style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--text-muted)', marginRight: 4 }}>
-              Causal Chain:
+          <div className="hop-chain" aria-label="Propagation hop chain">
+            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginRight: 2 }}>
+              Cascade Chain:
             </span>
-            {diagnosis.causal_path.map((hop, idx) => (
-              <span key={`${hop.service}-${idx}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <button
-                  type="button"
-                  className={`path-chip ${hop.role}`}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => onSelectService(hop.service)}
-                >
-                  {hop.service}
-                  {hop.onset_sec != null ? ` (+${Math.round(hop.onset_sec)}s)` : ''}
-                </button>
-                {idx < diagnosis.causal_path.length - 1 && (
-                  <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>→</span>
-                )}
-              </span>
-            ))}
+            {diagnosis.causal_path.map((hop, idx) => {
+              const delta =
+                idx > 0 && rootOnset != null && hop.onset_sec != null
+                  ? Math.round(hop.onset_sec - rootOnset)
+                  : null;
+              return (
+                <span key={`${hop.service}-${idx}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <button
+                    type="button"
+                    className={`hop-pill ${hop.role}`}
+                    onClick={() => onSelectService(hop.service)}
+                  >
+                    <span>{hop.service}</span>
+                    {hop.onset_sec != null && (
+                      <span style={{ opacity: 0.85, fontWeight: 500 }}>
+                        +{Math.round(hop.onset_sec)}s
+                        {delta != null && delta > 0 ? ` (+${delta}s lag)` : ''}
+                      </span>
+                    )}
+                  </button>
+                  {idx < diagnosis.causal_path.length - 1 && (
+                    <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>→</span>
+                  )}
+                </span>
+              );
+            })}
           </div>
         )}
       </div>

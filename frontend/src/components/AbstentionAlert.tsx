@@ -16,12 +16,12 @@ export function AbstentionAlert({ reasons, prompts }: AbstentionAlertProps) {
   };
 
   return (
-    <section className="abstention-panel" role="alert" aria-label="Insufficient evidence abstention warning">
+    <section className="abstention-panel" role="alert" aria-label="SRE diagnostic abstention runbook">
       <div className="abstention-head">
         <div>
-          <h3 className="abstention-title">Insufficient Evidence — Safe Abstention Triggered</h3>
-          <p style={{ fontSize: '0.8rem', color: '#92400e', marginTop: 2 }}>
-            StackMedic refused to confirm a root cause rather than guessing from incomplete telemetry. Candidate rankings below are unverified hypotheses.
+          <h3 className="abstention-title">SRE Diagnostic Runbook — Autonomous Verdict Withheld</h3>
+          <p style={{ fontSize: '0.79rem', color: '#92400e', marginTop: 2 }}>
+            StackMedic detected missing or ambiguous upstream telemetry and refused to blame a downstream symptom. Run the read-only checks below before acting.
           </p>
         </div>
         <span className="status-badge abstained">Read-Only Checks</span>
@@ -30,7 +30,7 @@ export function AbstentionAlert({ reasons, prompts }: AbstentionAlertProps) {
       {reasons.length > 0 && (
         <ul className="abstention-reasons">
           {reasons.map((r, i) => (
-            <li key={i}>{r}</li>
+            <li key={i}>{r.replaceAll('`', '')}</li>
           ))}
         </ul>
       )}
@@ -43,8 +43,10 @@ export function AbstentionAlert({ reasons, prompts }: AbstentionAlertProps) {
                 <span className={`status-badge ${p.severity === 'high' ? 'crimson' : 'abstained'}`}>
                   {p.severity}
                 </span>
-                <strong style={{ fontSize: '0.82rem', fontFamily: 'var(--font-mono)' }}>{p.service}</strong>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{p.reason}</span>
+                <code className="svc-token">{p.service}</code>
+                <span style={{ fontSize: '0.79rem', color: 'var(--text-secondary)' }}>
+                  {p.reason.replaceAll('`', '')}
+                </span>
               </div>
               <div className="prompt-cmd-line">
                 <code>{p.suggested_command}</code>

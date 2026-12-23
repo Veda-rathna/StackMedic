@@ -4,6 +4,7 @@ import type {
   DiagnosisResponse,
   HealthInfo,
   IncidentListItem,
+  IncidentTelemetryResponse,
 } from './types';
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -23,9 +24,22 @@ export const api = {
   listIncidents: () => requestJson<IncidentListItem[]>('/api/incidents'),
   getLatestDiagnosis: (incidentId: string) =>
     requestJson<DiagnosisResponse>(`/api/incidents/${encodeURIComponent(incidentId)}/diagnosis/latest`),
+  getIncidentTelemetry: (incidentId: string) =>
+    requestJson<IncidentTelemetryResponse>(`/api/incidents/${encodeURIComponent(incidentId)}/telemetry`),
   rerunDiagnosis: (incidentId: string) =>
     requestJson<DiagnosisResponse>(`/api/incidents/${encodeURIComponent(incidentId)}/diagnose`, {
       method: 'POST',
+    }),
+  exportPostmortemMd: async (incidentId: string): Promise<string> => {
+    const res = await fetch(`/api/incidents/${encodeURIComponent(incidentId)}/export.md`);
+    if (!res.ok) {
+      throw new Error(`Export failed (${res.status})`);
+    }
+    return res.text();
+  },
+  deleteIncident: (incidentId: string) =>
+    requestJson<{ deleted: string }>(`/api/incidents/${encodeURIComponent(incidentId)}`, {
+      method: 'DELETE',
     }),
   createIncident: (payload: unknown) =>
     requestJson<{ id: string; diagnosis: DiagnosisResponse }>('/api/incidents?auto_diagnose=true', {

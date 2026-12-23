@@ -228,26 +228,33 @@ class DrainLogAnalyzer:
 
             # Earliest anomalous log onset (strictly in post-baseline window)
             onset_sec: float | None = None
+            post_error_count = sum(
+                1 for rel, lv, _, _, _, _ in enriched if rel >= prepared.baseline_end_sec and _is_error_level(lv)
+            )
             anomalous_logs: list[tuple[float, str, str, bool, str, str, float]] = []
             for rel, lv, tpl_id, is_new, ts, msg in enriched:
                 if rel < prepared.baseline_end_sec:
                     continue
+                b_idx = int(np.clip(rel // self.bucket_sec, 0, n_buckets - 1))
+                b_score = float(bucket_scores[b_idx])
+                lv_upper = lv.strip().upper()
+                is_fatal = lv_upper in {"FATAL", "CRITICAL"}
                 is_err = _is_error_level(lv)
                 is_warn = _is_warn_or_error(lv) and not is_err
-                if is_err or is_new:
+                if is_err and (is_fatal or post_error_count >= 2 or b_score >= 1.15):
                     sev = (2.5 if is_err else 1.2) + (1.8 if is_new else 0.0)
                     anomalous_logs.append((rel, lv, tpl_id, is_new, ts, msg, sev))
-                elif is_warn and peak_bucket >= 1.2:
-                    anomalous_logs.append((rel, lv, tpl_id, is_new, ts, msg, 0.9))
+                elif is_warn and is_new and b_score >= 1.45:
+                    anomalous_logs.append((rel, lv, tpl_id, is_new, ts, msg, 1.4))
 
             if anomalous_logs:
-                # Filter out isolated single pre-incident warning; prefer first ERROR or NEW template
-                strong_logs = [row for row in anomalous_logs if _is_error_level(row[1]) or row[3]]
-                if strong_logs:
-                    onset_sec = min(row[0] for row in strong_logs)
+                # Prefer earliest ERROR/FATAL log onset over warnings
+                error_logs = [row for row in anomalous_logs if _is_error_level(row[1])]
+                if error_logs:
+                    onset_sec = min(row[0] for row in error_logs)
                 else:
                     onset_sec = min(row[0] for row in anomalous_logs)
-            elif log_anomaly_score >= 1.0:
+            elif log_anomaly_score >= 1.25:
                 idx_after = int(np.argmax(bucket_scores[n_base_buckets:])) + n_base_buckets
                 onset_sec = float(idx_after * self.bucket_sec)
 

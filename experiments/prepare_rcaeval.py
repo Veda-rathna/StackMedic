@@ -356,36 +356,36 @@ def generate_incident(
 
 DEMO_SCENARIOS: dict[str, dict[str, Any]] = {
     "db_crash": {
-        "title": "PostgreSQL Connection Pool Exhaustion (Cascade)",
+        "title": "PostgreSQL Connection Pool Exhaustion — API 502 Cascade",
         "topology": SELF_HOSTED_TOPOLOGY,
         "root_service": "db",
         "fault_type": "db_connection_exhaustion",
         "drop_root_telemetry": False,
-        "description": "Database stops accepting connections, cascading into API 502s and Web frontend timeouts.",
+        "description": "Primary database hits max_connections=100, propagating connection timeouts to API, Worker, and Web gateway.",
     },
     "network_latency": {
-        "title": "Redis Cache Failure & Latency Spike",
+        "title": "Redis Primary Unreachable — Cache Failover Backpressure",
         "topology": SELF_HOSTED_TOPOLOGY,
         "root_service": "redis",
         "fault_type": "cache_failure",
         "drop_root_telemetry": False,
-        "description": "Redis becomes unreachable, spiking latency and retries across API and Worker.",
+        "description": "Redis cluster stops responding, triggering elevated latency, retries, and circuit-breaker opens across API and Worker.",
     },
     "cpu_exhaustion": {
-        "title": "API Service CPU Saturation",
+        "title": "API Service CPU Throttling & Thread Starvation",
         "topology": SELF_HOSTED_TOPOLOGY,
         "root_service": "api",
         "fault_type": "cpu_saturation",
         "drop_root_telemetry": False,
-        "description": "Heavy compute loop saturates API CPU threads, slowing downstream web page loads.",
+        "description": "Unbounded compute loop saturates API container CPU limits, increasing p99 response latency on the Web tier.",
     },
     "missing_logs_abstention": {
-        "title": "Missing DB Telemetry (Blind-Spot Abstention Demo)",
+        "title": "API Gateway 502 Surge (Missing Database Telemetry)",
         "topology": SELF_HOSTED_TOPOLOGY,
         "root_service": "db",
         "fault_type": "db_connection_exhaustion",
         "drop_root_telemetry": True,
-        "description": "Database fails while its log/metric collector is offline; StackMedic must abstain instead of blaming API.",
+        "description": "Database fails while its log and metric exporter is offline; verifies StackMedic abstains instead of blaming API.",
     },
 }
 
@@ -472,7 +472,7 @@ def generate_benchmark_and_samples(n_incidents: int = 120, seed: int = 2026) -> 
     samples = [
         generate_incident(
             incident_id="sample-db-crash",
-            title="DB Connection Exhaustion Cascade (Self-Hosted)",
+            title="PostgreSQL Connection Pool Exhaustion — Checkout API 502s",
             topology=SELF_HOSTED_TOPOLOGY,
             root_service="db",
             fault_type="db_connection_exhaustion",
@@ -481,7 +481,7 @@ def generate_benchmark_and_samples(n_incidents: int = 120, seed: int = 2026) -> 
         ),
         generate_incident(
             incident_id="sample-missing-db-logs",
-            title="Missing DB Logs & Metrics — Abstention Demo",
+            title="API Gateway 502 Surge (Missing Database Telemetry)",
             topology=SELF_HOSTED_TOPOLOGY,
             root_service="db",
             fault_type="db_connection_exhaustion",
@@ -491,7 +491,7 @@ def generate_benchmark_and_samples(n_incidents: int = 120, seed: int = 2026) -> 
         ),
         generate_incident(
             incident_id="sample-redis-cache",
-            title="Redis Cache Failure Affecting API & Worker",
+            title="Redis Primary Unreachable — API & Worker Backpressure",
             topology=SELF_HOSTED_TOPOLOGY,
             root_service="redis",
             fault_type="cache_failure",
@@ -500,7 +500,7 @@ def generate_benchmark_and_samples(n_incidents: int = 120, seed: int = 2026) -> 
         ),
         generate_incident(
             incident_id="sample-api-deploy",
-            title="Bad API Deployment Schema Mismatch",
+            title="API Release v2.14.5 Schema Mismatch Regression",
             topology=SELF_HOSTED_TOPOLOGY,
             root_service="api",
             fault_type="bad_deployment",
@@ -509,7 +509,7 @@ def generate_benchmark_and_samples(n_incidents: int = 120, seed: int = 2026) -> 
         ),
         generate_incident(
             incident_id="sample-ob-redis-checkout",
-            title="Online Boutique: redis-cart Latency Cascade",
+            title="Online Boutique — Cart Cache Network Latency Cascade",
             topology=ONLINE_BOUTIQUE_TOPOLOGY,
             root_service="redis-cart",
             fault_type="network_latency",
@@ -518,7 +518,7 @@ def generate_benchmark_and_samples(n_incidents: int = 120, seed: int = 2026) -> 
         ),
         generate_incident(
             incident_id="sample-ob-catalog-cpu",
-            title="Online Boutique: productcatalogservice CPU Spike",
+            title="Online Boutique — Product Catalog CPU Throttling",
             topology=ONLINE_BOUTIQUE_TOPOLOGY,
             root_service="productcatalogservice",
             fault_type="cpu_saturation",

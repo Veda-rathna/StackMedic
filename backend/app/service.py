@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -197,6 +198,136 @@ def serialize_diagnosis_run(inc_orm: IncidentORM, run_orm: DiagnosisRunORM, db: 
             for e in evidences
         ],
     }
+
+
+def get_incident_telemetry(inc_orm: IncidentORM) -> dict[str, Any]:
+    """Return uniform resampled metric time-series with PELT onset and baseline stats per service."""
+    from backend.engine.metric_detector import _UPWARD_METRICS, _detect_onset_pelt, _robust_z_score
+    from backend.engine.preprocess import prepare_incident
+
+    bundle = load_incident_bundle(inc_orm)
+    prepared = prepare_incident(bundle)
+
+    services_payload: dict[str, Any] = {}
+    for svc in prepared.services:
+        logs = prepared.logs_by_service.get(svc, [])
+        err_logs = sum(
+            1 for tl in logs if tl.record.level.strip().upper() in {"ERROR", "FATAL", "CRITICAL"}
+        )
+        m_map = prepared.metrics_by_service.get(svc, {})
+        metrics_out: dict[str, Any] = {}
+        for m_name, values in sorted(m_map.items()):
+            upward = m_name.lower() in _UPWARD_METRICS
+            clipped_z, raw_z, base_med = _robust_z_score(values, prepared.baseline_end_idx, upward_only=upward)
+            onset_sec, peak_z = _detect_onset_pelt(clipped_z, prepared.time_grid, prepared.baseline_end_idx)
+            peak_idx = int(np.argmax(raw_z[prepared.baseline_end_idx :])) + prepared.baseline_end_idx
+            metrics_out[m_name] = {
+                "values": [round(float(v), 2) for v in values],
+                "baseline": round(float(base_med), 2),
+                "peak": round(float(values[peak_idx]), 2),
+                "peak_z": round(float(peak_z), 2),
+                "onset_sec": round(float(onset_sec), 1) if onset_sec is not None else None,
+            }
+
+        avail = prepared.availability[svc]
+        services_payload[svc] = {
+            "log_count": len(logs),
+            "error_log_count": err_logs,
+            "has_logs": avail.has_logs,
+            "has_metrics": avail.has_metrics,
+            "metric_coverage": round(avail.metric_coverage, 3),
+            "metrics": metrics_out,
+        }
+
+    return {
+        "incident_id": inc_orm.id,
+        "duration_sec": round(prepared.duration_sec, 1),
+        "baseline_end_sec": round(prepared.baseline_end_sec, 1),
+        "time_grid": [round(float(t), 1) for t in prepared.time_grid],
+        "services": services_payload,
+    }
+
+
+def build_postmortem_markdown(diag: dict[str, Any]) -> str:
+    """Format a structured SRE postmortem Markdown document from a diagnosis run."""
+    lines = [
+        f"# Incident Postmortem: {diag['title']}",
+        "",
+        f"- **Incident ID:** `{diag['incident_id']}`",
+        f"- **Status:** `{diag['status']}`",
+        f"- **Window:** `{diag['start_time']}` → `{diag['end_time']}` ({diag['duration_sec']}s)",
+        f"- **Model Version:** `{diag['model_version']}` (runtime `{diag['runtime_ms']} ms`)",
+        f"- **Calibrated Confidence:** `{diag['calibrated_confidence'] * 100:.1f}%`",
+        f"- **Evidence Completeness:** `{diag['evidence_completeness'] * 100:.1f}%`",
+        f"- **Top-1 / Top-2 Margin:** `{diag['top1_top2_margin'] * 100:.1f}%`",
+        "",
+        "## Executive Summary",
+        "",
+        diag["summary_text"] or "",
+        "",
+    ]
+
+    if diag.get("causal_path"):
+        lines.extend(["## Causal Propagation Chain", ""])
+        for idx, hop in enumerate(diag["causal_path"], start=1):
+            onset = f"+{hop['onset_sec']:.0f}s" if hop.get("onset_sec") is not None else "n/a"
+            lines.append(f"{idx}. **`{hop['service']}`** ({hop['role'].replace('_', ' ')}, onset `{onset}`) — {hop['summary']}")
+        lines.append("")
+
+    if diag.get("abstention_reasons"):
+        lines.extend(["## Abstention Reasons", ""])
+        for r in diag["abstention_reasons"]:
+            lines.append(f"- {r}")
+        lines.append("")
+
+    if diag.get("missing_evidence_prompts"):
+        lines.extend(["## Recommended Read-Only Verification Checks", ""])
+        for p in diag["missing_evidence_prompts"]:
+            lines.append(f"- **[{p['severity'].upper()}] `{p['service']}`**: {p['reason']}")
+            lines.append(f"  ```bash\n  {p['suggested_command']}\n  ```")
+        lines.append("")
+
+    lines.extend(
+        [
+            "## Ranked Root-Cause Candidates",
+            "",
+            "| Rank | Service | Calibrated Prob | Onset | Blast Radius | Top TreeSHAP Driver |",
+            "| ---: | :--- | ---: | ---: | ---: | :--- |",
+        ]
+    )
+    for c in diag.get("ranked_candidates", [])[:7]:
+        onset = f"+{c['earliest_onset_sec']:.0f}s" if c.get("earliest_onset_sec") is not None else "—"
+        top_shap = c["shap_values"][0] if c.get("shap_values") else None
+        driver = f"{top_shap['label']} ({top_shap['shap_value']:+.2f})" if top_shap else "—"
+        lines.append(
+            f"| {c['rank']} | `{c['service']}` | {c['calibrated_prob'] * 100:.1f}% | {onset} | {c['blast_radius_ratio'] * 100:.0f}% | {driver} |"
+        )
+    lines.append("")
+
+    lines.extend(["## Top Cited Evidence", ""])
+    for ev in diag.get("evidence_timeline", [])[:15]:
+        tpl = ev.get("template_id") or ev.get("metric_name") or "event"
+        lines.append(f"- `+{ev['rel_sec']:.0f}s` **`{ev['service']}`** (`{tpl}`, sev `{ev['severity']:.1f}`): {ev['snippet']}")
+    lines.append("")
+
+    return "\n".join(lines)
+
+
+def delete_incident_by_id(db: Session, incident_id: str) -> bool:
+    """Delete an incident and its uploaded file only if stored inside data/uploads/."""
+    inc = db.get(IncidentORM, incident_id)
+    if inc is None:
+        return False
+    raw_path = Path(inc.topology_path) if inc.topology_path else None
+    db.delete(inc)
+    db.commit()
+    if raw_path is not None and raw_path.exists():
+        try:
+            raw_path.resolve().relative_to(UPLOADS_DIR.resolve())
+            raw_path.unlink(missing_ok=True)
+        except ValueError:
+            pass
+    return True
 
 
 def seed_sample_incidents(db: Session) -> int:

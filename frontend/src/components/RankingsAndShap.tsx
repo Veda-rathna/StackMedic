@@ -21,26 +21,26 @@ export function RankingsAndShap({
 
   return (
     <section className="panel" aria-label="Ranked root causes and TreeSHAP attributions">
-      <div className="panel-header">
-        <div>
+      <div className="panel-header" style={{ flexWrap: 'nowrap' }}>
+        <div style={{ minWidth: 0 }}>
           <h3 className="panel-title">
             {isAbstained ? 'Tentative Hypotheses & TreeSHAP' : 'Ranked Root Causes & TreeSHAP'}
           </h3>
           <p className="panel-caption">
-            Click any service row to inspect its exact feature attributions
+            Click a row to inspect local LightGBM feature attributions
           </p>
         </div>
-        {active && <span className="meta-chip">Inspecting: {active.service}</span>}
+        {active && <code className="svc-token">{active.service}</code>}
       </div>
 
-      <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 15 }}>
         <div style={{ overflowX: 'auto' }}>
           <table className="data-table">
             <thead>
               <tr>
                 <th>#</th>
                 <th>Service</th>
-                <th>Cal. Prob</th>
+                <th>Prob</th>
                 <th>Onset</th>
                 <th>Blast</th>
               </tr>
@@ -48,6 +48,7 @@ export function RankingsAndShap({
             <tbody>
               {candidates.slice(0, 7).map((cand) => {
                 const isSel = active?.service === cand.service;
+                const probPct = cand.calibrated_prob * 100;
                 return (
                   <tr
                     key={cand.service}
@@ -59,16 +60,29 @@ export function RankingsAndShap({
                         {cand.rank}
                       </span>
                     </td>
-                    <td className="mono" style={{ fontWeight: 700, fontSize: '0.8rem' }}>
+                    <td className="mono" style={{ fontWeight: 700, fontSize: '0.79rem' }}>
                       {cand.service}
                     </td>
-                    <td className="mono" style={{ fontWeight: 600 }}>
-                      {(cand.calibrated_prob * 100).toFixed(1)}%
+                    <td>
+                      <div className="prob-cell">
+                        <div className="mini-bar">
+                          <div
+                            className="mini-bar-fill"
+                            style={{
+                              width: `${Math.max(2, probPct)}%`,
+                              background: cand.rank === 1 && !isAbstained ? 'var(--accent-crimson)' : 'var(--accent-teal)',
+                            }}
+                          />
+                        </div>
+                        <span className="mono" style={{ fontWeight: 600, fontSize: '0.76rem' }}>
+                          {probPct.toFixed(1)}%
+                        </span>
+                      </div>
                     </td>
-                    <td className="mono" style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                    <td className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
                       {cand.earliest_onset_sec != null ? `+${Math.round(cand.earliest_onset_sec)}s` : '—'}
                     </td>
-                    <td className="mono" style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                    <td className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
                       {Math.round(cand.blast_radius_ratio * 100)}%
                     </td>
                   </tr>
@@ -79,12 +93,12 @@ export function RankingsAndShap({
         </div>
 
         {active && (
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
-              <h4 style={{ fontSize: '0.82rem', fontWeight: 700 }}>
-                TreeSHAP Feature Contributions — <span className="mono">{active.service}</span>
+          <div style={{ paddingTop: 12, borderTop: '1px solid var(--border-hairline)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 9, gap: 8, flexWrap: 'wrap' }}>
+              <h4 style={{ fontSize: '0.8rem', fontWeight: 700 }}>
+                TreeSHAP Drivers — <code className="svc-token">{active.service}</code>
               </h4>
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+              <span style={{ fontSize: '0.69rem', color: 'var(--text-muted)' }}>
                 <span style={{ color: 'var(--accent-crimson)', fontWeight: 700 }}>+ root cause</span> ·{' '}
                 <span style={{ color: 'var(--accent-teal)', fontWeight: 700 }}>− downstream / clean</span>
               </span>
